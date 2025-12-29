@@ -1,0 +1,131 @@
+HRFXP7-PVP
+hrfxp7_pvp.lua
+local url="https://raw.githubusercontent.com/codwarzonehenrick/HRFXP7-PVP/main/hrfxp7_pvp.lua"
+loadstring(game:HttpGet(url))(-- ================== HRFXP7 PVP | FULL ==================
+local P=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local RS=game:GetService("RunService")
+local plr=P.LocalPlayer
+local cam=workspace.CurrentCamera
+
+-- ===== CONFIG SAVE =====
+local cfg={shift=false,esp=true,speed=false,fly=false,spd=28}
+local function save()
+ if writefile then writefile("hrfxp7.cfg",game:GetService("HttpService"):JSONEncode(cfg)) end
+end
+local function load()
+ if readfile and isfile and isfile("hrfxp7.cfg") then
+  local d=game:GetService("HttpService"):JSONDecode(readfile("hrfxp7.cfg"))
+  for i,v in pairs(d) do cfg[i]=v end
+ end
+end
+load()
+
+-- ===== HUMANOID =====
+local hum,hrp
+local function char()
+ local c=plr.Character or plr.CharacterAdded:Wait()
+ hum=c:WaitForChild("Humanoid")
+ hrp=c:WaitForChild("HumanoidRootPart")
+end
+char()
+plr.CharacterAdded:Connect(char)
+
+-- ===== SPEED =====
+RS.RenderStepped:Connect(function()
+ if cfg.speed and hum then hum.WalkSpeed=cfg.spd end
+end)
+
+-- ===== SHIFT LOCK =====
+local OFFSET=Vector3.new(1.7,0.15,0)
+local function shiftLock(on)
+ cfg.shift=on
+ UIS.MouseBehavior=on and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+ hum.AutoRotate=not on
+ hum.CameraOffset=on and OFFSET or Vector3.zero
+ save()
+end
+
+-- ===== FLY =====
+local bv,bg
+RS.RenderStepped:Connect(function()
+ if cfg.fly and hrp then
+  if not bv then
+   bv=Instance.new("BodyVelocity",hrp)
+   bg=Instance.new("BodyGyro",hrp)
+   bv.MaxForce=Vector3.new(9e9,9e9,9e9)
+   bg.MaxTorque=bv.MaxForce
+  end
+  local dir=Vector3.zero
+  if UIS:IsKeyDown(Enum.KeyCode.W) then dir+=cam.CFrame.LookVector end
+  if UIS:IsKeyDown(Enum.KeyCode.S) then dir-=cam.CFrame.LookVector end
+  if UIS:IsKeyDown(Enum.KeyCode.Space) then dir+=Vector3.yAxis end
+  if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir-=Vector3.yAxis end
+  bv.Velocity=dir*cfg.spd
+  bg.CFrame=cam.CFrame
+ else
+  if bv then bv:Destroy() bg:Destroy() bv,bg=nil,nil end
+ end
+end)
+
+-- ===== TELEPORT SAVE =====
+local savedCFrame=nil
+local function savePos() savedCFrame=hrp.CFrame end
+local function loadPos() if savedCFrame then hrp.CFrame=savedCFrame end end
+
+-- ===== ESP REAL =====
+local espFolder=Instance.new("Folder",cam)
+local function clearESP() espFolder:ClearAllChildren() end
+local function espPlayer(p)
+ if p==plr then return end
+ local function apply(c)
+  local h=c:WaitForChild("HumanoidRootPart")
+  local box=Instance.new("BoxHandleAdornment",espFolder)
+  box.Adornee=h
+  box.Size=Vector3.new(4,6,1)
+  box.AlwaysOnTop=true
+  box.ZIndex=5
+  box.Color3=Color3.new(1,0,0)
+ end
+ if p.Character then apply(p.Character) end
+ p.CharacterAdded:Connect(apply)
+end
+
+for _,p in pairs(P:GetPlayers()) do espPlayer(p) end
+P.PlayerAdded:Connect(espPlayer)
+
+RS.RenderStepped:Connect(function()
+ if not cfg.esp then clearESP() end
+end)
+
+-- ================= GUI =================
+local gui=Instance.new("ScreenGui",plr.PlayerGui)
+gui.ResetOnSpawn=false
+
+local f=Instance.new("Frame",gui)
+f.Size=UDim2.fromOffset(260,330)
+f.Position=UDim2.fromScale(.02,.5)
+f.BackgroundColor3=Color3.fromRGB(25,25,25)
+Instance.new("UICorner",f)
+
+local function btn(txt,y,cb)
+ local b=Instance.new("TextButton",f)
+ b.Size=UDim2.fromOffset(220,28)
+ b.Position=UDim2.fromOffset(20,y)
+ b.Text=txt
+ b.BackgroundColor3=Color3.fromRGB(60,60,60)
+ b.TextColor3=Color3.new(1,1,1)
+ Instance.new("UICorner",b)
+ b.MouseButton1Click:Connect(cb)
+ return b
+end
+
+btn("Shift Lock",40,function() shiftLock(not cfg.shift) end)
+btn("ESP",75,function() cfg.esp=not cfg.esp save() end)
+btn("Speed",110,function() cfg.speed=not cfg.speed save() end)
+btn("Fly",145,function() cfg.fly=not cfg.fly save() end)
+btn("Salvar Posição",180,savePos)
+btn("Voltar Posição",215,loadPos)
+
+btn("Speed +",250,function() cfg.spd=math.min(60,cfg.spd+2) save() end)
+btn("Speed -",285,function() cfg.spd=math.max(16,cfg.spd-2) save() end))
